@@ -1,0 +1,103 @@
+---
+description: >-
+  Figma MCP → Dart/Flutter implementation: layout, tokens, workflow, assets.
+  This repo is currently a Dart CLI; UI from Figma assumes Flutter under lib/
+  when a GUI is added.
+globs: "**/*.dart"
+alwaysApply: false
+---
+
+# Figma design system rules (Dart / Flutter)
+
+## Current repository
+
+- Language: **Dart** (SDK in `pubspec.yaml`). Entry code lives under `bin/`.
+- There is **no Flutter UI** in this package today; CLI uses `package:interact`.
+- When implementing **screens or widgets from Figma**, add the **Flutter**
+  SDK to `pubspec.yaml` and place UI under `lib/` (see layout below). Do not
+  stuff large UI into `bin/main.dart` without a clear split.
+
+## Component organization (Flutter UI when present)
+
+- IMPORTANT: Prefer reusable widgets under `lib/widgets/` or
+  `lib/presentation/widgets/` (pick one tree and stay consistent).
+- Feature-specific UI may live under `lib/features/<feature>/` with private
+  subwidgets in the same folder or in `widgets/` subfolders.
+- Keep `bin/` for CLI/bootstrap only; call into `lib/` for shared logic.
+
+## Naming and exports
+
+- Widget and type names: **UpperCamelCase** file names matching the primary
+  type (e.g. `decrypt_banner.dart` → `DecryptBanner`).
+- Use **lower_snake_case** for Dart file names.
+- Prefer **named constructors** and **const** where widgets are immutable.
+
+## Styling and tokens
+
+- Use **Flutter `ThemeData`** / `Theme.of(context)`; prefer **Material 3**
+  (`useMaterial3: true`) when creating an app shell.
+- IMPORTANT: Do **not** hardcode hex colors in widgets; define colors in
+  `lib/theme/` (e.g. `app_colors.dart`, `app_theme.dart`) or tie to Figma
+  variables and mirror them as Dart constants / `Color` values in one place.
+- Spacing: use a small scale (e.g. multiples of 4) as constants or
+  `EdgeInsets` helpers in `lib/theme/spacing.dart` instead of magic numbers
+  scattered in build methods.
+- Typography: use `Theme.of(context).textTheme` (e.g. `titleLarge`,
+  `bodyMedium`) instead of ad-hoc `TextStyle` copies everywhere.
+
+## State and architecture
+
+- Prefer **Cubit** for simple UI state and **Bloc** for richer event flows;
+  use `context.read()` / `context.watch()` (or `BlocBuilder`) in widgets.
+- Keep side effects (navigation, dialogs) in `BlocListener` where applicable.
+
+## Figma MCP integration rules
+
+These rules apply to every change driven by a Figma file or node.
+
+### Required flow (do not skip)
+
+1. Run **`get_design_context`** for the exact node(s) to implement.
+2. If the payload is truncated or too large, run **`get_metadata`** to map
+   the tree, then fetch only needed nodes with **`get_design_context`**.
+3. Run **`get_screenshot`** for the variant you are matching.
+4. Only after design context **and** screenshot exist, download assets and
+   start coding.
+5. Treat MCP output (often React + Tailwind) as **design intent**, not final
+   Dart style: re-map layout and styles to Flutter widgets and this project’s
+   theme/tokens.
+6. Validate visually against the screenshot (layout, spacing, typography,
+   states) before calling the work complete.
+
+### Implementation rules
+
+- Replace Tailwind-style utilities with **Flutter layout** (`Row`, `Column`,
+  `Flex`, `Expanded`, `Wrap`) and **theme**-backed styles.
+- Reuse existing widgets under `lib/widgets/` (or your chosen folder) before
+  duplicating patterns.
+- Respect existing routing, state, and data patterns once an app shell exists.
+- Aim for **close visual parity** with Figma; call out intentional deviations
+  in code comments only when necessary.
+
+## Asset handling
+
+- If the Figma MCP response includes **localhost** URLs for raster/SVG
+  assets, use those sources when fetching into the repo.
+- IMPORTANT: Do **not** add new icon packs for assets already supplied via
+  Figma; prefer committed assets under e.g. `assets/images/` or
+  `assets/icons/` and declare them in `pubspec.yaml` under `flutter.assets`.
+- IMPORTANT: Do **not** use placeholder images when a real asset URL was
+  provided.
+
+## Accessibility and quality
+
+- Interactive widgets need semantics: `Semantics`, labels, tooltips, or
+  `aria`-equivalent patterns (`MergeSemantics`, button child text).
+- Prefer `log` from `dart:developer` over `print` for debug traces in app
+  code.
+
+## CLI vs GUI boundary
+
+- This package’s **CLI** flows (`bin/interactions/`, `bin/services/`) should
+  remain terminal-focused. New **Figma-derived GUI** belongs under `lib/` with
+  a thin `bin/` entry if a desktop/embed target is added later.
